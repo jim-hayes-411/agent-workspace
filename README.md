@@ -109,12 +109,14 @@ conversation, without names, emails or transcripts.
 | Handle time | `assignedAt` → `closedAt` |
 | Resolved by an agent | Resolved chats as a share of closed chats. The rest were handed back |
 | Verified at handoff | Share of customers already verified when the bot escalated |
+| Bot containment | Per bot: conversations that never reached a person ÷ all conversations the bot reported, by when they started. One still going counts as contained until it escalates. A bot that has never reported one shows "Not reported". Demo data doesn't count |
 | Live now | Chats waiting and agents Available at this moment, whatever the filters say |
 
 Top reasons groups chats whose reason text is the same, ignoring capitals. A bot that words every
 reason differently won't group well, so bots should send short, consistent reasons.
 
-Every conversation is kept in `data/conversations.json`, so reports survive a restart.
+Escalated chats are kept in `data/conversations.json` and the bots' conversation ids in
+`data/bot-conversations.json`, so reports survive a restart.
 
 ## Bot API
 
@@ -123,6 +125,7 @@ Every call needs an `X-Bot-Key` header that matches the bot's entry in `BOT_KEYS
 | Call | What it does |
 |---|---|
 | `POST /api/bots/register` | `{ botId, name, brand, color, callbackUrl, skills }`. Call it every time the bot starts |
+| `POST /api/bot-conversations` | `{ conversationId, startedAt }`. A customer started talking to the bot. Use the same `conversationId` if it escalates. Optional, but containment needs it. `startedAt` defaults to now |
 | `POST /api/escalations` | `{ conversationId, skill, priority, reason, customer, summary, transcript, context }`. Only `conversationId` is required. Returns the escalation `id`. Sending an open conversation again returns the same `id` |
 | `PUT /api/escalations/:id/context` | `{ context, customer }`. Replaces the context, e.g. when the customer verifies later. `customer` is optional |
 | `POST /api/conversations/:id/messages` | `{ text }`. A message from the customer. `:id` is the escalation `id`. Returns 409 once the chat is closed |
@@ -151,8 +154,8 @@ cp .env.example .env        # then edit .env and set a key for each bot
 npm start
 ```
 
-Open **http://localhost:3100**. To start fresh, stop the server and delete `data/bots.json` and
-`data/conversations.json`.
+Open **http://localhost:3100**. To start fresh, stop the server and delete `data/bots.json`,
+`data/conversations.json` and `data/bot-conversations.json`.
 
 ## Limits
 

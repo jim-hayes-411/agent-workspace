@@ -1,7 +1,7 @@
 // server.js — the back end of the agent workspace.
 // It does five jobs:
 //   1. Serves the agent page (the files in /public)
-//   2. Takes calls from bots: register, escalate, customer messages, fresh context.
+//   2. Takes calls from bots: register, new conversation, escalate, customer messages, fresh context.
 //      Every one needs an X-Bot-Key that matches BOT_KEYS in .env
 //   3. Routes escalated chats to agents by skill (see routing.js)
 //   4. Sends what the agent does (reply, resolve, hand back) to the bot's callbackUrl,
@@ -48,6 +48,10 @@ const skills = load("skills.json");
 const agents = load("agents.json").map((a) => ({ ...a, status: "away" }));
 const bots = load("bots.json", []);
 const chats = load("conversations.json", []).map(upgrade); // closed chats stay here for reports
+
+// Every conversation a bot has reported, escalated or not: { botId, conversationId, startedAt }.
+// Only used for the containment rate, so there's no name or transcript.
+const botConversations = load("bot-conversations.json", []);
 
 const onlineBots = new Set(); // ids of bots that answered last time we checked
 const closing = new Set(); // chats being closed right now, so a double click can't close twice
@@ -228,6 +232,22 @@ app.post("/api/bots/register", requireBot, (req, res) => {
   res.json({ status: "registered", botId: bot.id, unknownSkills });
 });
 
+// A customer started talking to the bot. Reports compares these with escalations.
+app.post("/api/bot-conversations", requireBot, (req, res) => {
+  const conversationId = text(req.body?.conversationId, 200);
+  if (!conversationId) return res.status(400).json({ error: "conversationId is required" });
+  // Reporting the same conversation twice doesn't count it twice.
+  if (botConversations.some((c) => c.botId === req.botId && c.conversationId === conversationId)) {
+    return res.json({ status: "already_recorded" });
+  }
+  const started = new Date(text(req.body.startedAt, 40) || now());
+  if (isNaN(started)) return res.status(400).json({ error: "startedAt must be a date" });
+  botConversations.push({ botId: req.botId, conversationId, startedAt: started.toISOString() });
+  save("bot-conversations.json", botConversations);
+  broadcast(); // an open Reports tab fetches the numbers again
+  res.status(201).json({ status: "recorded" });
+});
+
 app.post("/api/escalations", requireBot, (req, res) => {
   const body = req.body ?? {};
   if (!findBot(req.botId)) return res.status(409).json({ error: "Register first: POST /api/bots/register" });
@@ -406,7 +426,7 @@ function reportFilters(req, res, next) {
 }
 
 app.get("/api/reports", reportFilters, (req, res) => {
-  res.json(buildReport(chats, { bots, skills, agents, range: req.range, botId: req.reportBot }));
+  res.json(buildReport(chats, { botConversations, bots, skills, agents, range: req.range, botId: req.reportBot }));
 });
 
 app.get("/api/reports.csv", reportFilters, (req, res) => {

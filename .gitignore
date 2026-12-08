@@ -8,4 +8,5 @@ node_modules/
 # Written by the server (conversations contain transcripts)
 data/bots.json
 data/conversations.json
+data/bot-conversations.json
 data/*.tmp

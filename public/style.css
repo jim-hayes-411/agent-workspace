@@ -209,6 +209,9 @@ a.btn { color: inherit; text-decoration: none; }
 .bar-value { font-variant-numeric: tabular-nums; }
 .bar-track { grid-column: 1 / 3; }
 .bar { height: 10px; border-radius: 0 4px 4px 0; background: var(--teal); }
+.containment h2 { margin-bottom: 2px; }
+.containment p { margin: 0 0 10px; font-size: 0.82rem; }
+.containment .bar-track { background: var(--border); }
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th, td { padding: 7px 10px; border-top: 1px solid var(--border); text-align: right; white-space: nowrap; }

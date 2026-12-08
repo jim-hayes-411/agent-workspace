@@ -72,6 +72,7 @@ function renderReport(report) {
     tile("Verified at handoff", percent(report.verifiedShare ?? 0, report.escalations ? 1 : 0), "Customer already verified by the bot")
   );
 
+  renderContainment(report.containment);
   bars("chart-bot", report.byBot.map((b) => [b.name, b.count]), report.escalations);
   bars("chart-skill", report.bySkill.map((s) => [s.name, s.count]), report.escalations);
   bars("chart-reasons", report.topReasons.map((r) => [r.reason, r.count]), report.escalations);
@@ -92,6 +93,28 @@ function tile(label, value, note) {
   const box = el("div", "tile");
   box.append(el("div", "tile-label", label), el("div", "tile-value", value), el("div", "muted", note));
   return box;
+}
+
+// One row per bot. The bar is the rate itself, so a full row is 100%. A bot that doesn't
+// report its conversations says so, because 0% would look like it escalates everything.
+function renderContainment(rows) {
+  const items = rows.map(({ name, reported, conversations, escalated, rate }) => {
+    const item = el("li");
+    item.append(el("span", "bar-label", name));
+    if (rate === null) {
+      item.append(el("span", "bar-value muted", reported ? "No conversations in this range" : "Not reported"));
+      return item;
+    }
+    const value = el("span", "bar-value", `${percent(conversations - escalated, conversations)} `);
+    value.append(el("span", "muted", `(${escalated} of ${conversations} escalated)`));
+    const track = el("div", "bar-track");
+    const bar = el("div", "bar");
+    bar.style.width = `${rate * 100}%`;
+    track.append(bar);
+    item.append(value, track);
+    return item;
+  });
+  $("chart-containment").replaceChildren(...(items.length ? items : [el("li", "muted", "No bots yet.")]));
 }
 
 // A plain CSS bar chart. The longest bar fills the row and the rest are relative to it.

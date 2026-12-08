@@ -3,6 +3,7 @@
 //   queue wait      queuedAt → assignedAt
 //   first response  assignedAt → firstAgentReplyAt (the first reply the bot accepted)
 //   handle time     assignedAt → closedAt
+//   containment     reported bot conversations that never reached a person ÷ all reported ones
 // Averages are in whole seconds, or null when there's nothing to average.
 
 import { sortQueue } from "./routing.js";
@@ -24,12 +25,16 @@ export function upgrade({ createdAt, ...chat }) {
   };
 }
 
-// Conversations that were queued in the range. "today" starts at midnight on this
-// computer's clock, "7d" is the last 7 × 24 hours.
+// "today" starts at midnight on this computer's clock, "7d" is the last 7 × 24 hours.
+const rangeStart = (range) => {
+  if (range === "today") return new Date().setHours(0, 0, 0, 0);
+  if (range === "7d") return Date.now() - 7 * 24 * 60 * 60 * 1000;
+  return 0;
+};
+
+// Conversations that were queued in the range
 export function filterChats(chats, range, botId) {
-  let from = 0;
-  if (range === "today") from = new Date().setHours(0, 0, 0, 0);
-  if (range === "7d") from = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const from = rangeStart(range);
   return chats.filter((c) => new Date(c.queuedAt) >= from && (!botId || c.botId === botId));
 }
 
@@ -55,7 +60,24 @@ function countBy(chats, key, name) {
   return [...counts].map(([id, count]) => ({ id, name: name(id), count })).sort((a, b) => b.count - a.count);
 }
 
-export function buildReport(allChats, { bots, skills, agents, range, botId }) {
+// Containment for one bot, for conversations that started in the range. Demo escalations have
+// no matching bot conversation, so they don't count either way.
+//   reported: false  the bot has never sent a conversation, so there's no rate to show
+//   rate: null       nothing to divide by in this range
+function containment(botId, allChats, botConversations, range) {
+  const all = botConversations.filter((c) => c.botId === botId);
+  const started = all.filter((c) => new Date(c.startedAt) >= rangeStart(range));
+  const escalatedIds = new Set(allChats.filter((c) => c.botId === botId && !c.demo).map((c) => c.conversationId));
+  const escalated = started.filter((c) => escalatedIds.has(c.conversationId)).length;
+  return {
+    reported: all.length > 0,
+    conversations: started.length,
+    escalated,
+    rate: started.length ? (started.length - escalated) / started.length : null,
+  };
+}
+
+export function buildReport(allChats, { botConversations, bots, skills, agents, range, botId }) {
   const chats = filterChats(allChats, range, botId);
   const botName = (id) => bots.find((b) => b.id === id)?.name ?? allChats.find((c) => c.botId === id && c.botName)?.botName ?? id;
   const nameIn = (list) => (id) => list.find((x) => x.id === id)?.name ?? id;
@@ -70,7 +92,7 @@ export function buildReport(allChats, { bots, skills, agents, range, botId }) {
 
   const queue = sortQueue(allChats);
   const agentIds = new Set([...agents.map((a) => a.id), ...chats.map((c) => c.agentId).filter(Boolean)]);
-  const botIds = new Set([...bots.map((b) => b.id), ...allChats.map((c) => c.botId)]);
+  const botIds = new Set([...bots.map((b) => b.id), ...allChats.map((c) => c.botId), ...botConversations.map((c) => c.botId)]);
 
   return {
     range,
@@ -85,6 +107,9 @@ export function buildReport(allChats, { bots, skills, agents, range, botId }) {
     avgHandleTime: average(chats.map(handleTime)),
     outcomes: outcomes(chats),
     verifiedShare: chats.length ? chats.filter((c) => c.verifiedAtHandoff).length / chats.length : null,
+    containment: [...botIds]
+      .filter((id) => !botId || id === botId)
+      .map((id) => ({ id, name: botName(id), ...containment(id, allChats, botConversations, range) })),
     byAgent: [...agentIds].map((id) => {
       const mine = chats.filter((c) => c.agentId === id);
       return { id, name: nameIn(agents)(id), chats: mine.length, avgHandleTime: average(mine.map(handleTime)), ...outcomes(mine) };
