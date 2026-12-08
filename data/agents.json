@@ -1,0 +1,20 @@
+[
+  {
+    "id": "maria",
+    "name": "Maria Chen",
+    "maxChats": 2,
+    "skills": { "banking.lending": 5, "banking.service": 3 }
+  },
+  {
+    "id": "alex",
+    "name": "Alex Park",
+    "maxChats": 3,
+    "skills": { "banking.service": 5, "banking.deposits": 4, "general": 3 }
+  },
+  {
+    "id": "jordan",
+    "name": "Jordan Ruiz",
+    "maxChats": 3,
+    "skills": { "retail.sales": 5, "retail.support": 4, "general": 3 }
+  }
+]

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agent Workspace</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wordmark">Agent Workspace</div>
+    <div class="signin">
+      <span class="connection" id="connection" role="status" hidden>Reconnecting…</span>
+      <label for="agent-select">Agent</label>
+      <select id="agent-select">
+        <option value="">Sign in as…</option>
+      </select>
+      <div class="status-toggle" id="status-toggle" role="group" aria-label="Your status" hidden>
+        <button type="button" data-status="available">Available</button>
+        <button type="button" data-status="away">Away</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Supervisor strip: connected bots, chats waiting per skill, agents online -->
+  <div class="strip">
+    <div class="strip-group"><h2>Connected bots</h2><ul id="bots"></ul></div>
+    <div class="strip-group"><h2>Waiting</h2><ul id="waiting"></ul></div>
+    <div class="strip-group"><h2>Agents online</h2><ul id="agents"></ul></div>
+  </div>
+
+  <main class="layout">
+    <nav class="column" aria-label="Chats">
+      <h2>My chats <span class="count" id="mine-count"></span></h2>
+      <div class="cards" id="mine"></div>
+      <h2>Queue <span class="count" id="queue-count"></span></h2>
+      <div class="cards" id="queue"></div>
+    </nav>
+
+    <section class="column chat" aria-label="Conversation">
+      <div class="empty" id="chat-empty"></div>
+      <div class="chat-body" id="chat-body" hidden>
+        <div class="chat-head">
+          <div>
+            <div class="chat-name" id="chat-name"></div>
+            <div class="chat-sub" id="chat-sub"></div>
+          </div>
+          <div class="chat-actions">
+            <button type="button" class="btn" id="handback-btn">Hand back to bot</button>
+            <button type="button" class="btn primary" id="resolve-btn">Resolve</button>
+          </div>
+        </div>
+        <div class="summary">
+          <h3>AI summary</h3>
+          <p id="chat-summary"></p>
+        </div>
+        <div class="messages" id="messages" role="log" aria-label="Transcript" tabindex="0"></div>
+        <div class="error" id="chat-error" role="alert" hidden></div>
+        <form class="composer" id="composer">
+          <input id="reply" type="text" maxlength="5000" autocomplete="off" aria-label="Reply to the customer">
+          <button type="submit" class="btn primary">Send</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Drawn from whatever sections the bot sent -->
+    <aside class="column" aria-label="Customer context">
+      <h2>Context</h2>
+      <div id="context"></div>
+    </aside>
+  </main>
+
+  <dialog id="handback-dialog" aria-labelledby="handback-title">
+    <form id="handback-form">
+      <h2 id="handback-title">Hand back to bot</h2>
+      <label for="handback-note">Note for the bot, so it can pick up where you left off</label>
+      <textarea id="handback-note" rows="3" maxlength="1000" required
+        placeholder="Rate question answered, customer wants to continue the HELOC steps"></textarea>
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="handback-cancel">Cancel</button>
+        <button type="submit" class="btn primary">Hand back</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>

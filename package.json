@@ -1,0 +1,15 @@
+{
+  "name": "agent-workspace",
+  "version": "1.0.0",
+  "description": "Demo: a human agent workspace any AI bot can escalate to, with skill routing and live chat",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "demo:escalate": "node scripts/demo-escalate.js"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0"
+  }
+}

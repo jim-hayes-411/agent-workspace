@@ -1,0 +1,11 @@
+node_modules/
+*.log
+.DS_Store
+
+# Bot keys
+.env
+
+# Written by the server (conversations contain transcripts)
+data/bots.json
+data/conversations.json
+data/*.tmp

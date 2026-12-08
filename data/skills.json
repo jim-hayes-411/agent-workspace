@@ -1,0 +1,8 @@
+[
+  { "id": "general", "name": "General" },
+  { "id": "banking.service", "name": "Banking service" },
+  { "id": "banking.lending", "name": "Banking lending" },
+  { "id": "banking.deposits", "name": "Banking deposits" },
+  { "id": "retail.sales", "name": "Retail sales" },
+  { "id": "retail.support", "name": "Retail support" }
+]
