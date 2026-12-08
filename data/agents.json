@@ -9,7 +9,7 @@
     "id": "alex",
     "name": "Alex Park",
     "maxChats": 3,
-    "skills": { "banking.service": 5, "banking.deposits": 4, "general": 3 }
+    "skills": { "banking.service": 5, "banking.deposits": 4, "retail.support": 3, "retail.sales": 2, "general": 3 }
   },
   {
     "id": "jordan",
