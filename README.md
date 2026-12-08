@@ -4,8 +4,9 @@ A small contact center workspace where a human agent picks up chats that AI bots
 knows nothing about banking or retail. Bots register themselves, send escalations in one shared
 format, and the workspace routes each chat by skill and shows whatever context the bot sent.
 
-The first bot connected to it is [Lumina](https://github.com/jim-hayes-411/lumina-banking-agent),
-a banking agent for the fictional Northlake Bank. The retail bot is next. A demo script can also
+Two bots are connected to it: [Lumina](https://github.com/jim-hayes-411/lumina-banking-agent),
+a banking agent for the fictional Northlake Bank, and a
+[retail bot](https://github.com/jim-hayes-411/retail-ai-agent-demo). A demo script can also
 play the part of a bot, so you can try the workspace on its own.
 
 ## Connected bots
@@ -62,7 +63,7 @@ Also try:
 │  (banking)   │  escalate,  │    Node.js / Express     │  over SSE    │              │
 ├──────────────┤  customer   │                          │ ───────────▶ │  queue       │
 │  Retail bot  │  messages   │  X-Bot-Key check         │              │  chat        │
-│  (planned)   │ ──────────▶ │  skill router            │ ◀─────────── │  context     │
+│  (sales)     │ ──────────▶ │  skill router            │ ◀─────────── │  context     │
 ├──────────────┤             │  live updates            │  reply,      │  panel       │
 │  demo-       │ ◀────────── │                          │  resolve,    └──────────────┘
 │  escalate.js │  callbackUrl└────────────┬─────────────┘  hand back
