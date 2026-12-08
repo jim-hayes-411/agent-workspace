@@ -8,6 +8,11 @@ The first bot connected to it is [Lumina](https://github.com/jim-hayes-411/lumin
 a banking agent for the fictional Northlake Bank. The retail bot is next. A demo script can also
 play the part of a bot, so you can try the workspace on its own.
 
+## Connected bots
+
+- [Lumina](https://github.com/jim-hayes-411/lumina-banking-agent): a banking agent that answers FAQs, verifies customers, looks up account data and qualifies them for loans and CDs.
+- [Retail agents](https://github.com/jim-hayes-411/retail-ai-agent-demo): Zoltan qualifies bulk electronics buyers, and Nova helps shoppers choose a TV and add-ons.
+
 ## What it demonstrates
 
 - **One escalation contract for every bot.** Adding a bot means adding a key to `.env`. The
