@@ -6,7 +6,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "demo:escalate": "node scripts/demo-escalate.js"
+    "demo:escalate": "node scripts/demo-escalate.js",
+    "demo:seed": "node scripts/demo-seed.js"
   },
   "dependencies": {
     "dotenv": "^18.0.10",

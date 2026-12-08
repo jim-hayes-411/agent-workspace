@@ -1,11 +1,12 @@
 // server.js — the back end of the agent workspace.
-// It does four jobs:
+// It does five jobs:
 //   1. Serves the agent page (the files in /public)
 //   2. Takes calls from bots: register, escalate, customer messages, fresh context.
 //      Every one needs an X-Bot-Key that matches BOT_KEYS in .env
 //   3. Routes escalated chats to agents by skill (see routing.js)
 //   4. Sends what the agent does (reply, resolve, hand back) to the bot's callbackUrl,
 //      and keeps every open agent page up to date over Server-Sent Events
+//   5. Serves the numbers for the Reports tab (see reports.js)
 //
 // It knows nothing about banking or retail. Bots send their context as generic
 // sections and the agent page just draws them.
@@ -16,6 +17,7 @@ import crypto from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { load, save } from "./store.js";
+import { RANGES, buildReport, filterChats, toCsv, upgrade } from "./reports.js";
 import { isWithAgent, pickAgent, resolveSkill, sortQueue } from "./routing.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -45,7 +47,7 @@ if (!botKeys.size) {
 const skills = load("skills.json");
 const agents = load("agents.json").map((a) => ({ ...a, status: "away" }));
 const bots = load("bots.json", []);
-const chats = load("conversations.json", []);
+const chats = load("conversations.json", []).map(upgrade); // closed chats stay here for reports
 
 const onlineBots = new Set(); // ids of bots that answered last time we checked
 const closing = new Set(); // chats being closed right now, so a double click can't close twice
@@ -252,7 +254,13 @@ app.post("/api/escalations", requireBot, (req, res) => {
       .map((m) => ({ role: m.role === "customer" ? "customer" : "bot", text: text(m.text, 5000), at: text(m.at, 40) || null })),
     status: "queued",
     agentId: null,
-    createdAt: now(),
+    // For reports. customer.verified can change later, verifiedAtHandoff doesn't.
+    verifiedAtHandoff: body.customer?.verified === true,
+    queuedAt: now(),
+    assignedAt: null,
+    firstAgentReplyAt: null,
+    closedAt: null,
+    outcome: null, // resolved | handed_back
   };
   addMessage(chat, "system", `Escalated by ${findBot(req.botId).name}: ${chat.reason}`);
   chats.push(chat);
@@ -344,6 +352,7 @@ app.post("/api/conversations/:id/reply", requireAgentChat, async (req, res) => {
   const message = addMessage(req.chat, "agent", body, { name: req.agent.name, delivery: "sending" });
   changed();
   message.delivery = (await callBot(req.chat, "messages", { event: "message", text: body })) ? "delivered" : "failed";
+  if (message.delivery === "delivered") req.chat.firstAgentReplyAt ??= message.at;
   changed();
   res.json({ delivery: message.delivery });
 });
@@ -360,6 +369,7 @@ async function closeChat(req, res, { action, status, body, label }) {
       return res.status(502).json({ error: "The bot couldn't be reached", botUnreachable: true });
     }
     chat.status = status;
+    chat.outcome = status;
     chat.closedAt = now();
     addMessage(chat, "system", `${label} by ${agent.name}${told ? "" : " (bot not notified)"}`);
     console.log(`[${chat.botId}] ${chat.customer.name}: ${status} by ${agent.name}`);
@@ -383,6 +393,81 @@ app.post("/api/conversations/:id/handback", requireAgentChat, (req, res) => {
     body: { note },
     label: `Handed back to the bot with the note "${note}"`,
   });
+});
+
+// ---------------------------------------------------------------------------
+// Reports:  ?range=today|7d|all&bot=<id>   (leave bot out for all bots)
+// ---------------------------------------------------------------------------
+function reportFilters(req, res, next) {
+  req.range = req.query.range || "today";
+  req.reportBot = text(req.query.bot, 60);
+  if (!RANGES.includes(req.range)) return res.status(400).json({ error: `range must be one of: ${RANGES.join(", ")}` });
+  next();
+}
+
+app.get("/api/reports", reportFilters, (req, res) => {
+  res.json(buildReport(chats, { bots, skills, agents, range: req.range, botId: req.reportBot }));
+});
+
+app.get("/api/reports.csv", reportFilters, (req, res) => {
+  res.attachment(`agent-workspace-${req.range}.csv`);
+  res.send(toCsv(filterChats(chats, req.range, req.reportBot)));
+});
+
+// Demo data for reports. Only ever touches conversations marked demo: true.
+function removeDemo(botId) {
+  const keep = chats.filter((c) => !c.demo || (botId && c.botId !== botId));
+  const removed = chats.length - keep.length;
+  chats.splice(0, chats.length, ...keep);
+  return removed;
+}
+
+// scripts/demo-seed.js sends closed conversations here, replacing that bot's last set.
+app.post("/api/demo/conversations", requireBot, (req, res) => {
+  const list = req.body?.conversations;
+  const isTime = (value) => typeof value === "string" && !isNaN(new Date(value));
+  const valid = (c) =>
+    findAgent(c?.agentId) &&
+    ["resolved", "handed_back"].includes(c.outcome) &&
+    [c.queuedAt, c.assignedAt, c.firstAgentReplyAt, c.closedAt].every(isTime);
+  if (!Array.isArray(list) || !list.every(valid)) {
+    return res.status(400).json({ error: "Each demo conversation needs an agent from agents.json, an outcome and all four times" });
+  }
+  removeDemo(req.botId);
+  for (const c of list) {
+    const customer = cleanCustomer(c.customer);
+    chats.push({
+      id: crypto.randomUUID(),
+      demo: true,
+      botId: req.botId,
+      botName: text(req.body.botName, 60), // the bot may not have registered yet
+      conversationId: text(c.conversationId, 200),
+      skill: resolveSkill(c.skill, skills),
+      requestedSkill: text(c.skill, 60) || null,
+      priority: c.priority === "high" ? "high" : "normal",
+      reason: text(c.reason) || "Customer asked for a person",
+      customer,
+      summary: "",
+      context: { sections: [] },
+      messages: [],
+      status: c.outcome,
+      agentId: c.agentId,
+      verifiedAtHandoff: customer.verified,
+      queuedAt: c.queuedAt,
+      assignedAt: c.assignedAt,
+      firstAgentReplyAt: c.firstAgentReplyAt,
+      closedAt: c.closedAt,
+      outcome: c.outcome,
+    });
+  }
+  changed();
+  res.status(201).json({ added: list.length });
+});
+
+app.delete("/api/demo/conversations", (req, res) => {
+  const removed = removeDemo();
+  changed();
+  res.json({ removed });
 });
 
 // Errors as JSON, without leaking internals.

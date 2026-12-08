@@ -86,9 +86,14 @@ function render() {
   renderCards();
   renderChat();
   renderContext();
+  document.dispatchEvent(new Event("workspace-update")); // the Reports tab listens for this
 }
 
 function renderTop() {
+  // Shown on both tabs, so an agent looking at reports notices a new chat
+  const fresh = state.mine.filter((c) => c.status === "assigned").length;
+  $("new-chats").textContent = fresh ? `${fresh} new` : "";
+
   const select = $("agent-select");
   if (select.options.length === 1) {
     for (const a of state.agents) select.add(new Option(a.name, a.id));
@@ -149,8 +154,8 @@ function chatCard(chat, mine) {
   if (mine) {
     top.append(el("span", "muted", chat.status === "assigned" ? "New" : "Active"));
   } else {
-    const wait = el("span", "muted", waited(chat.createdAt));
-    wait.dataset.since = chat.createdAt; // ticks every second, see the bottom of this file
+    const wait = el("span", "muted", waited(chat.queuedAt));
+    wait.dataset.since = chat.queuedAt; // ticks every second, see the bottom of this file
     top.append(wait);
   }
 
@@ -174,7 +179,7 @@ function chatCard(chat, mine) {
 }
 
 function waitedBetween(chat) {
-  const seconds = Math.round((new Date(chat.assignedAt) - new Date(chat.createdAt)) / 1000);
+  const seconds = Math.round((new Date(chat.assignedAt) - new Date(chat.queuedAt)) / 1000);
   return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
 }
 

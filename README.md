@@ -4,9 +4,9 @@ A small contact center workspace where a human agent picks up chats that AI bots
 knows nothing about banking or retail. Bots register themselves, send escalations in one shared
 format, and the workspace routes each chat by skill and shows whatever context the bot sent.
 
-The first bot it's built for is [Lumina](https://github.com/jim-hayes-411/lumina-banking-agent),
-a banking agent for the fictional Northlake Bank. **Lumina isn't connected yet.** For now a demo
-script plays the part of the bot.
+The first bot connected to it is [Lumina](https://github.com/jim-hayes-411/lumina-banking-agent),
+a banking agent for the fictional Northlake Bank. The retail bot is next. A demo script can also
+play the part of a bot, so you can try the workspace on its own.
 
 ## What it demonstrates
 
@@ -22,6 +22,8 @@ script plays the part of the bot.
   The agent page updates over Server-Sent Events, with no refresh and no extra library.
 - **Resolve or hand back.** Hand back sends the bot a note so it can pick up where the agent left off.
 - **Per-bot keys.** Remove a bot's key and restart to switch it off. A bot can only touch its own chats.
+- **Reports.** Escalations by bot, skill and reason, queue wait, first response, handle time,
+  outcomes and a by-agent table, with a CSV download.
 - **Audit trail.** Each chat records who it was routed to, who opened it and who closed it.
 
 ## Demo script
@@ -37,6 +39,11 @@ Put a terminal and the browser side by side.
 | 5 | Send a reply, then type an answer in the terminal | Live chat in both directions |
 | 6 | Click **Hand back to bot** and add a note, or click **Resolve** | The bot gets the event and the note, and the fake bot stops |
 
+For the **Reports** tab, run `npm run demo:seed` first. It adds 60 made-up past conversations
+(36 Lumina, 24 retail) over the last two weeks, so the charts have something to show. Then
+resolve a live chat with Reports open in another window and watch the numbers move.
+**Clear demo data** removes the made-up ones and keeps the rest.
+
 Also try:
 - Signing in as **Alex Park** in a second tab. Alex doesn't have the lending skill, so Dana still waits for Maria.
 - Stopping the fake bot (Ctrl+C) mid-chat. Its dot goes grey within about 10 seconds, replies are
@@ -47,7 +54,7 @@ Also try:
 ```
 ┌──────────────┐             ┌──────────────────────────┐              ┌──────────────┐
 │  Lumina      │  register,  │    Agent Workspace       │  snapshots   │  Agent page  │
-│  (planned)   │  escalate,  │    Node.js / Express     │  over SSE    │              │
+│  (banking)   │  escalate,  │    Node.js / Express     │  over SSE    │              │
 ├──────────────┤  customer   │                          │ ───────────▶ │  queue       │
 │  Retail bot  │  messages   │  X-Bot-Key check         │              │  chat        │
 │  (planned)   │ ──────────▶ │  skill router            │ ◀─────────── │  context     │
@@ -67,10 +74,12 @@ Also try:
 ```
 server.js                  Express server: bot API, agent API, callbacks, live updates
 routing.js                 Skill routing rules
+reports.js                 Report numbers and the CSV
 store.js                   Reads and writes the JSON files
 data/                      Skills and agents (bots.json and conversations.json are written here)
 public/                    Agent page (vanilla HTML/CSS/JS)
 scripts/demo-escalate.js   Fake Lumina bot with a Dana Morgan escalation
+scripts/demo-seed.js       60 made-up past conversations for the Reports tab
 ```
 
 **Stack:** Node.js, Express, vanilla HTML/CSS/JS. No database.
@@ -85,6 +94,27 @@ scripts/demo-escalate.js   Fake Lumina bot with a Dana Morgan escalation
 4. The router runs again whenever a chat or an agent's status changes.
 
 Chat states: `queued` → `assigned` → `active` (agent opened it) → `resolved` or `handed_back`.
+
+## Reports
+
+`GET /api/reports?range=today|7d|all&bot=<id>` returns everything on the Reports tab as JSON, with
+times in seconds. `range` defaults to `today`; leave `bot` out for all bots. A chat belongs to the
+range it was queued in. `GET /api/reports.csv` takes the same filters and returns one row per
+conversation, without names, emails or transcripts.
+
+| Number | How it's measured |
+|---|---|
+| Queue wait | `queuedAt` → `assignedAt`. The longest wait also counts anyone still waiting |
+| First response | `assignedAt` → `firstAgentReplyAt`, the first reply the bot accepted |
+| Handle time | `assignedAt` → `closedAt` |
+| Resolved by an agent | Resolved chats as a share of closed chats. The rest were handed back |
+| Verified at handoff | Share of customers already verified when the bot escalated |
+| Live now | Chats waiting and agents Available at this moment, whatever the filters say |
+
+Top reasons groups chats whose reason text is the same, ignoring capitals. A bot that words every
+reason differently won't group well, so bots should send short, consistent reasons.
+
+Every conversation is kept in `data/conversations.json`, so reports survive a restart.
 
 ## Bot API
 
@@ -128,7 +158,7 @@ Open **http://localhost:3100**. To start fresh, stop the server and delete `data
 
 - **Agents have no login.** Anyone who can open the page can sign in as anyone, so the server only
   accepts connections from your own computer by default.
-- No transfers between agents, admin screen or reporting. A chat stays with its agent even if they go Away.
+- No transfers between agents or admin screen. A chat stays with its agent even if they go Away.
 - Agents go Away when their page has been closed for 10 seconds, or when the server restarts.
 
 ## Disclaimer

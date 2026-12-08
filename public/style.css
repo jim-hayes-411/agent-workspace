@@ -51,6 +51,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .topbar :focus-visible { outline-color: #fff; }
 .wordmark { font-family: Georgia, "Times New Roman", serif; font-size: 1.2rem; font-weight: 700; }
+.tabs { display: flex; gap: 4px; margin-right: auto; }
+.tabs a { padding: 5px 12px; border-radius: 6px; color: #d5e0ec; text-decoration: none; }
+.tabs a:hover { color: #fff; }
+.tabs a[aria-current="page"] { background: #1d4272; color: #fff; font-weight: 600; }
+.new-chats { color: #ffd98a; font-weight: 600; }
 .signin { display: flex; align-items: center; gap: 10px; }
 .signin select { padding: 5px 8px; border: 0; border-radius: 6px; background: #fff; color: var(--text); }
 .connection { color: #ffd98a; }
@@ -60,7 +65,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .status-toggle button[aria-pressed="true"] { background: var(--warn-soft); color: var(--warn); font-weight: 600; }
 .status-toggle button[data-status="available"][aria-pressed="true"] { background: var(--ok); color: #fff; }
 
-/* ---------- Supervisor strip ---------- */
+/* ---------- Live-now strip ---------- */
 .strip {
   display: flex;
   flex-wrap: wrap;
@@ -70,6 +75,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   border-bottom: 1px solid var(--border);
   font-size: 0.82rem;
 }
+.live { color: var(--ok); font-weight: 600; }
 .strip-group { display: flex; gap: 10px; align-items: baseline; }
 .strip h2 { font-size: inherit; white-space: nowrap; }
 .strip ul { display: flex; flex-wrap: wrap; gap: 2px 14px; }
@@ -172,6 +178,44 @@ input, textarea { padding: 8px 10px; border: 1px solid #9fb3c8; border-radius: 6
 .section a { color: var(--teal); }
 .section pre { padding: 8px; border-radius: 6px; background: var(--bubble); font-size: 0.76rem; white-space: pre-wrap; }
 
+/* ---------- Reports ---------- */
+.reports { flex: 1; min-height: 0; padding: 16px; overflow-y: auto; }
+.reports > * { max-width: 1200px; margin: 0 auto 12px; }
+.report-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.report-bar select { margin-left: 4px; padding: 6px 8px; border: 1px solid #9fb3c8; border-radius: 6px; background: #fff; }
+.report-bar .btn { margin-left: auto; }
+a.btn { color: inherit; text-decoration: none; }
+.demo-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--warn-soft);
+}
+.tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+.tile, .panel { padding: 14px; border-radius: 10px; background: var(--panel); }
+.tile .muted { font-size: 0.78rem; }
+.tile-label { font-size: 0.82rem; font-weight: 600; }
+.tile-value { font-size: 1.7rem; font-weight: 700; line-height: 1.35; }
+.charts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.panel h2 { margin-bottom: 10px; }
+.bars { display: grid; gap: 10px; }
+.bars li { display: grid; grid-template-columns: 1fr auto; gap: 3px 12px; }
+.bars li.muted { display: block; }
+.bar-label { overflow-wrap: anywhere; }
+.bar-value { font-variant-numeric: tabular-nums; }
+.bar-track { grid-column: 1 / 3; }
+.bar { height: 10px; border-radius: 0 4px 4px 0; background: var(--teal); }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 7px 10px; border-top: 1px solid var(--border); text-align: right; white-space: nowrap; }
+th:first-child { padding-left: 0; text-align: left; }
+thead th { border-top: 0; color: var(--muted); font-size: 0.82rem; }
+tbody th { font-weight: 400; }
+
 /* ---------- Hand back dialog ---------- */
 dialog { width: min(440px, 92vw); padding: 20px; border: 0; border-radius: 10px; color: var(--text); }
 dialog::backdrop { background: rgba(11, 37, 69, 0.45); }
@@ -181,6 +225,7 @@ dialog textarea { width: 100%; resize: vertical; }
 
 /* ---------- Narrow windows (e.g. side by side with the bot) ---------- */
 @media (max-width: 1000px) {
+  .tiles { grid-template-columns: repeat(3, 1fr); }
   .layout { grid-template-columns: 230px minmax(0, 1fr); grid-template-rows: minmax(0, 7fr) minmax(0, 3fr); }
   .chat-head { flex-wrap: nowrap; padding: 8px 16px; }
   .summary { max-height: 25%; }
@@ -189,6 +234,8 @@ dialog textarea { width: 100%; resize: vertical; }
 @media (max-width: 640px) {
   body { height: auto; }
   .layout { display: block; }
+  .tiles { grid-template-columns: 1fr 1fr; }
+  .charts { grid-template-columns: 1fr; }
   .column { margin-bottom: 12px; }
   .chat { height: 80vh; }
 }

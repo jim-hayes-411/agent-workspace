@@ -16,7 +16,7 @@ export function sortQueue(chats) {
   const front = (c) => (c.priority === "high" || c.customer.verified ? 0 : 1);
   return chats
     .filter((c) => c.status === "queued")
-    .sort((a, b) => front(a) - front(b) || a.createdAt.localeCompare(b.createdAt));
+    .sort((a, b) => front(a) - front(b) || a.queuedAt.localeCompare(b.queuedAt));
 }
 
 // Of the agents who are Available, have the skill and are under their max chats:

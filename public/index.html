@@ -10,6 +10,10 @@
 <body>
   <header class="topbar">
     <div class="wordmark">Agent Workspace</div>
+    <nav class="tabs" id="tabs" aria-label="Pages">
+      <a href="#workspace">Chats <span class="new-chats" id="new-chats"></span></a>
+      <a href="#reports">Reports</a>
+    </nav>
     <div class="signin">
       <span class="connection" id="connection" role="status" hidden>Reconnecting…</span>
       <label for="agent-select">Agent</label>
@@ -23,14 +27,15 @@
     </div>
   </header>
 
-  <!-- Supervisor strip: connected bots, chats waiting per skill, agents online -->
-  <div class="strip">
+  <!-- Live-now strip, on both tabs: connected bots, chats waiting per skill, agents Available -->
+  <div class="strip" role="group" aria-label="Live now">
+    <span class="live">Live now</span>
     <div class="strip-group"><h2>Connected bots</h2><ul id="bots"></ul></div>
     <div class="strip-group"><h2>Waiting</h2><ul id="waiting"></ul></div>
-    <div class="strip-group"><h2>Agents online</h2><ul id="agents"></ul></div>
+    <div class="strip-group"><h2>Available</h2><ul id="agents"></ul></div>
   </div>
 
-  <main class="layout">
+  <main class="layout" id="workspace-view">
     <nav class="column" aria-label="Chats">
       <h2>My chats <span class="count" id="mine-count"></span></h2>
       <div class="cards" id="mine"></div>
@@ -71,6 +76,43 @@
     </aside>
   </main>
 
+  <!-- Filled in by reports.js -->
+  <main class="reports" id="reports-view" hidden>
+    <div class="report-bar">
+      <label>Range
+        <select id="report-range">
+          <option value="today">Today</option>
+          <option value="7d" selected>Last 7 days</option>
+          <option value="all">All time</option>
+        </select>
+      </label>
+      <label>Bot <select id="report-bot"><option value="">All bots</option></select></label>
+      <a class="btn" id="download-csv" href="/api/reports.csv" download>Download CSV</a>
+    </div>
+    <div class="demo-bar" id="demo-bar" hidden>
+      <span id="demo-note"></span>
+      <button type="button" class="btn" id="clear-demo">Clear demo data</button>
+    </div>
+    <div class="error" id="report-error" role="alert" hidden>Something went wrong talking to the workspace server. These numbers may be out of date.</div>
+
+    <div class="tiles" id="tiles"></div>
+    <div class="charts">
+      <section class="panel"><h2>Escalations by bot</h2><ul class="bars" id="chart-bot"></ul></section>
+      <section class="panel"><h2>Escalations by skill</h2><ul class="bars" id="chart-skill"></ul></section>
+      <section class="panel"><h2>Top 5 escalation reasons</h2><ul class="bars" id="chart-reasons"></ul></section>
+      <section class="panel"><h2>How closed chats ended</h2><ul class="bars" id="chart-outcomes"></ul></section>
+    </div>
+    <section class="panel table-wrap">
+      <h2 id="agent-table-title">By agent</h2>
+      <table aria-labelledby="agent-table-title">
+        <thead>
+          <tr><th scope="col">Agent</th><th scope="col">Chats</th><th scope="col">Avg handle time</th><th scope="col">Resolved</th><th scope="col">Handed back</th><th scope="col">Open</th></tr>
+        </thead>
+        <tbody id="agent-rows"></tbody>
+      </table>
+    </section>
+  </main>
+
   <dialog id="handback-dialog" aria-labelledby="handback-title">
     <form id="handback-form">
       <h2 id="handback-title">Hand back to bot</h2>
@@ -85,5 +127,6 @@
   </dialog>
 
   <script src="app.js"></script>
+  <script src="reports.js"></script>
 </body>
 </html>
