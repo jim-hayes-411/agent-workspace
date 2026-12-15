@@ -150,6 +150,21 @@ The workspace calls the bot back with a POST. Each one includes `escalationId`, 
 It also sends a plain GET to `callbackUrl` every 10 seconds for the online dot. Any answer counts,
 even a 404.
 
+### Try the API in Postman
+
+[`postman/`](postman) has a Postman collection for the whole flow, from both sides: Postman registers
+as a bot and escalates a customer, then plays Maria Chen to pick the chat up, reply and resolve.
+It also has the reports calls and a status code drill (400, 401, 403, 404, 409).
+
+1. Add `postman:<any-key>` to `BOT_KEYS` in `.env` and restart the workspace.
+2. In Postman, import both files in `postman/`.
+3. In the **Local workspace** environment, set `botKey` to that key and `callbackUrl` to a
+   [webhook.site](https://webhook.site) URL, where agent replies and resolves arrive as webhooks.
+   Select the environment, then run the folders in order.
+
+The free webhook.site URL takes 50 requests, and the online-dot GET fills that in about 8 minutes.
+Open a new URL and send **Register bot** again when it runs out.
+
 ## Setup
 
 Requires Node.js 20+.
