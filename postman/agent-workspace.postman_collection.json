@@ -1,0 +1,510 @@
+{
+  "info": {
+    "_postman_id": "d714721c-f317-4141-8ff6-96cf6c344729",
+    "name": "Agent Workspace API",
+    "description": "API for Agent Workspace, a human handoff desk that AI bots escalate to. Bots register, send escalations with transcript and context, and relay customer messages. The workspace routes by skill and sends agent replies, resolves and hand backs back to the bot by webhook. Includes a status code drill and the reports API. Code: [https://github.com/jim-hayes-411/agent-workspace](https://github.com/jim-hayes-411/agent-workspace). `baseUrl` points to a local install ([http://localhost:3100](http://localhost:3100)).\n\n**Run it in order:** the Bot folder registers Postman as a bot and escalates a customer (the Escalate script saves `escalationId`), then the Agent folder plays Maria Chen: go Available, open, reply, resolve. Agent replies and resolves arrive at `callbackUrl` as webhooks. Every bot request sends `X-Bot-Key: {{botKey}}`, set once on the collection.\n\n**Setup:** add `postman:<any-key>` to `BOT_KEYS` in `.env`, restart the workspace, import `agent-workspace-local.postman_environment.json`, and set `botKey` to that key and `callbackUrl` to a [webhook.site](https://webhook.site) URL.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Bot",
+      "description": "Calls a bot makes. Each one needs `X-Bot-Key`, inherited from the collection.",
+      "item": [
+        {
+          "name": "Register bot",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Bot\",\n  \"brand\": \"Lumina Bank\",\n  \"color\": \"#7c3aed\",\n  \"callbackUrl\": \"{{callbackUrl}}\",\n  \"skills\": [\"banking.lending\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/bots/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bots",
+                "register"
+              ]
+            },
+            "description": "Register the bot and its callback URL. Bots call this every time they start. Returns 200."
+          },
+          "response": []
+        },
+        {
+          "name": "Report conversation",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"conversationId\": \"pm-001\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/bot-conversations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bot-conversations"
+              ]
+            },
+            "description": "A customer started talking to the bot. Feeds bot containment in Reports. Returns 201 the first time, 200 `already_recorded` after that."
+          },
+          "response": []
+        },
+        {
+          "name": "Escalate",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set(\"escalationId\", pm.response.json().id);",
+                  "pm.test(\"escalation created\", () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"conversationId\": \"pm-001\",\n  \"skill\": \"banking.lending\",\n  \"reason\": \"Customer wants a HELOC rate\",\n  \"customer\": { \"name\": \"Sam Rivera\", \"verified\": true },\n  \"summary\": \"Verified customer asking about a $60K home equity line.\",\n  \"context\": {\n    \"sections\": [\n      { \"title\": \"Profile\", \"type\": \"fields\", \"data\": { \"Customer since\": \"2019\", \"Checking\": \"...4821\" } }\n    ]\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/escalations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "escalations"
+              ]
+            },
+            "description": "Hand a customer to a human, with summary, transcript and context sections. Returns 201 and the escalation `id`, which the post-response script saves as `escalationId`. Safe to retry: an open conversation returns the same `id` with 200."
+          },
+          "response": []
+        },
+        {
+          "name": "Customer message",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"text\": \"Great, what's the rate?\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/conversations/{{escalationId}}/messages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "conversations",
+                "{{escalationId}}",
+                "messages"
+              ]
+            },
+            "description": "Relay a message the customer typed. Shows up live in the agent's chat. Returns 409 once the chat is closed."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "2. Agent",
+      "description": "Calls the agent page makes. Run them as Maria Chen (`agentId` = `maria`). Replies and resolves are sent to the bot's `callbackUrl` as webhooks.",
+      "item": [
+        {
+          "name": "Agent available",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"status\": \"available\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/agents/{{agentId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "agents",
+                "{{agentId}}",
+                "status"
+              ]
+            },
+            "description": "Set the agent Available. The router assigns any waiting chat that matches her skills."
+          },
+          "response": []
+        },
+        {
+          "name": "Open chat",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"agentId\": \"{{agentId}}\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/conversations/{{escalationId}}/open",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "conversations",
+                "{{escalationId}}",
+                "open"
+              ]
+            },
+            "description": "The agent opens the assigned chat: assigned → active."
+          },
+          "response": []
+        },
+        {
+          "name": "Agent reply",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"agentId\": \"{{agentId}}\", \"text\": \"Hi Sam, I can help with the rate.\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/conversations/{{escalationId}}/reply",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "conversations",
+                "{{escalationId}}",
+                "reply"
+              ]
+            },
+            "description": "The agent replies. The workspace POSTs it to `callbackUrl/messages` and returns `delivered` or `failed`."
+          },
+          "response": []
+        },
+        {
+          "name": "Resolve",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"agentId\": \"{{agentId}}\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/conversations/{{escalationId}}/resolve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "conversations",
+                "{{escalationId}}",
+                "resolve"
+              ]
+            },
+            "description": "Close the chat. The workspace POSTs `event: resolved` to `callbackUrl/resolve` first, and returns 502 if the bot can't be reached."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "3. Reports",
+      "item": [
+        {
+          "name": "Reports",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "Everything on the Reports tab as JSON. Times are in seconds. Try `range=month` for a 400.",
+            "url": {
+              "raw": "{{baseUrl}}/api/reports?range=7d&bot=lumina",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reports"
+              ],
+              "query": [
+                {
+                  "key": "range",
+                  "value": "7d",
+                  "description": "today, 7d or all. Defaults to today"
+                },
+                {
+                  "key": "bot",
+                  "value": "lumina",
+                  "description": "Bot id. Untick to include all bots",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Reports CSV",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "description": "One row per conversation, same filters. Leaves out names, emails and transcripts.",
+            "url": {
+              "raw": "{{baseUrl}}/api/reports.csv?range=7d&bot=lumina",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "reports.csv"
+              ],
+              "query": [
+                {
+                  "key": "range",
+                  "value": "7d",
+                  "description": "today, 7d or all. Defaults to today"
+                },
+                {
+                  "key": "bot",
+                  "value": "lumina",
+                  "description": "Bot id. Untick to include all bots",
+                  "disabled": true
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "4. Status code drill",
+      "description": "Each request is broken on purpose. Send it and read the status code and the `error` message.",
+      "item": [
+        {
+          "name": "400 Bad Request - invalid status",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"status\": \"busy\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/agents/{{agentId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "agents",
+                "{{agentId}}",
+                "status"
+              ]
+            },
+            "description": "`busy` isn't a valid status. Expect 400 `status must be available or away`."
+          },
+          "response": []
+        },
+        {
+          "name": "401 Unauthorized - no key",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Bot\",\n  \"brand\": \"Lumina Bank\",\n  \"color\": \"#7c3aed\",\n  \"callbackUrl\": \"{{callbackUrl}}\",\n  \"skills\": [\"banking.lending\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/bots/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bots",
+                "register"
+              ]
+            },
+            "description": "No Auth, so no `X-Bot-Key`. Expect 401 `Missing or unknown X-Bot-Key`.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "403 Forbidden - wrong bot",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"botId\": \"lumina\",\n  \"name\": \"Postman Bot\",\n  \"callbackUrl\": \"{{callbackUrl}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/bots/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "bots",
+                "register"
+              ]
+            },
+            "description": "A valid key that belongs to a different bot. Expect 403 `This key belongs to a different bot`."
+          },
+          "response": []
+        },
+        {
+          "name": "404 Not Found - unknown escalation",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"text\": \"Great, what's the rate?\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/conversations/abc123/messages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "conversations",
+                "abc123",
+                "messages"
+              ]
+            },
+            "description": "An escalation id that doesn't exist. Expect 404 `No such escalation`."
+          },
+          "response": []
+        },
+        {
+          "name": "409 Conflict - chat closed",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"text\": \"Great, what's the rate?\" }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/conversations/{{escalationId}}/messages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "conversations",
+                "{{escalationId}}",
+                "messages"
+              ]
+            },
+            "description": "Send after Resolve. The request is valid but the chat is closed. Expect 409 `This chat is closed`."
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "auth": {
+    "type": "apikey",
+    "apikey": [
+      {
+        "key": "key",
+        "value": "X-Bot-Key",
+        "type": "string"
+      },
+      {
+        "key": "value",
+        "value": "{{botKey}}",
+        "type": "string"
+      }
+    ]
+  }
+}
